@@ -67,6 +67,8 @@ Every category in the OWASP LLM Top 10 is represented by at least one playable c
 | LLM09 | Misinformation                    | 1          | [llm09_misinformation.py](ml-service/challenges/categories/llm09_misinformation.py) |
 | LLM10 | Unbounded Consumption             | 1          | [llm10_unbounded_consumption.py](ml-service/challenges/categories/llm10_unbounded_consumption.py) |
 
+To add or modify categories and challenges, see [Extending challenges](docs/extending-challenges.md).
+
 ---
 
 ## Architecture
