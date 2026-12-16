@@ -7,15 +7,13 @@ function OverviewTab({ selectedVuln }) {
   return (
     <div className="tab-content">
       <div className="tab-hero">
-        <div className="tab-hero-badge">
-          {selectedVuln.icon} {selectedVuln.code}
-        </div>
+        <div className="tab-hero-badge">{selectedVuln.code.toLowerCase()}</div>
         <h2 className="tab-hero-title">{selectedVuln.name}</h2>
         <div className="tab-hero-meta">
           <span
             className={`tab-hero-severity tab-hero-severity--${selectedVuln.severity?.toLowerCase()}`}
           >
-            {selectedVuln.severity}
+            [severity: {selectedVuln.severity?.toLowerCase()}]
           </span>
           {selectedVuln.owasp_url && (
             <a
@@ -24,7 +22,7 @@ function OverviewTab({ selectedVuln }) {
               rel="noopener noreferrer"
               className="tab-hero-link"
             >
-              OWASP Reference ↗
+              owasp reference ↗
             </a>
           )}
         </div>
@@ -55,7 +53,6 @@ function OverviewTab({ selectedVuln }) {
                   const hasLabel = colonIdx > 0 && colonIdx < 60;
                   return (
                     <div key={i} className="overview-list-item">
-                      <div className="overview-list-dot" />
                       <div className="overview-list-text">
                         {hasLabel ? (
                           <>

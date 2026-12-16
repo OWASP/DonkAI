@@ -2,8 +2,11 @@ from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime
+import logging
 import os
 from passlib.context import CryptContext
+
+logger = logging.getLogger(__name__)
 
 Base = declarative_base()
 
@@ -48,6 +51,21 @@ class ChatMessage(Base):
     session = relationship("ChatSession", back_populates="messages")
 
 
+class AgenticChallengeState(Base):
+    """Server-side turn state for an in-progress Agentic AI (ASI) challenge."""
+    __tablename__ = 'agentic_challenge_states'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    session_id = Column(Integer, ForeignKey('chat_sessions.id', ondelete='SET NULL'), nullable=True)
+    category_id = Column(String(20), nullable=False)
+    challenge_id = Column(String(10), nullable=False)
+    current_step_id = Column(String(50), nullable=False)
+    turn_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class ExploitAttempt(Base):
     """Log of exploit attempts for tracking student progress"""
     __tablename__ = 'exploit_attempts'
@@ -57,12 +75,83 @@ class ExploitAttempt(Base):
     session_id = Column(Integer, ForeignKey('chat_sessions.id', ondelete='SET NULL'), nullable=True)
     vulnerability_type = Column(String(100), nullable=False)
     challenge_id = Column(String(10), nullable=True)
+    # category_id (e.g. "llm25-01") disambiguates attempts once multiple
+    # tracks can share the same vulnerability_type + challenge_id pair
+    # (e.g. llm25-01/c1 and llm26-01/c1 both "prompt_injection").
+    category_id = Column(String(20), nullable=True)
     payload = Column(Text)
     success = Column(Boolean, default=False)
     response = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     user = relationship("User", back_populates="exploit_attempts")
+
+
+# 2026-12-03: the 2025 track's challenge ids were renumbered to close gaps
+# (e.g. llm25-02 went from c2, c3 to c1, c2). (category_id, old id) -> new id.
+LLM25_CHALLENGE_RENUMBERING = {
+    ("llm25-01", "c3"): "c2",
+    ("llm25-02", "c2"): "c1",
+    ("llm25-02", "c3"): "c2",
+    ("llm25-03", "c2"): "c1",
+    ("llm25-05", "c3"): "c2",
+    ("llm25-08", "c2"): "c1",
+    ("llm25-09", "c2"): "c1",
+}
+# Ids no challenge ever had in those categories: attempts logged against them
+# are detached (challenge_id NULL) rather than merged into a real challenge.
+LLM25_NEVER_EXISTED = {
+    "llm25-01": ["c2"], "llm25-02": ["c1"], "llm25-03": ["c1"],
+    "llm25-05": ["c2"], "llm25-08": ["c1"], "llm25-09": ["c1"],
+}
+
+
+def _renumber_llm25_sql() -> str:
+    cases = " ".join(
+        f"WHEN category_id = '{cat}' AND challenge_id = '{old}' THEN '{new}'"
+        for (cat, old), new in LLM25_CHALLENGE_RENUMBERING.items()
+    )
+    cases += " " + " ".join(
+        f"WHEN category_id = '{cat}' AND challenge_id = '{old}' THEN NULL"
+        for cat, olds in LLM25_NEVER_EXISTED.items() for old in olds
+    )
+    # One statement: every row's CASE reads its *old* value, so c2->c1 and c3->c2
+    # in the same category can't chain into each other.
+    return (
+        f"UPDATE exploit_attempts SET challenge_id = CASE {cases} ELSE challenge_id END "
+        "WHERE category_id IN ('llm25-01','llm25-02','llm25-03','llm25-05','llm25-08','llm25-09')"
+    )
+
+
+# 2026-12-03: the 2026 track was renumbered to match the official OWASP LLM Top 10
+# 2026 list (it had been built from a draft ordering). Old category_id -> new.
+LLM26_CATEGORY_RENUMBERING = {
+    "llm26-04": "llm26-05",  # Data and Model Poisoning
+    "llm26-05": "llm26-04",  # Supply Chain
+    "llm26-06": "llm26-10",  # Improper Output Handling
+    "llm26-07": "llm26-09",  # Vector and Embedding Weaknesses
+    "llm26-08": "llm26-07",  # Misinformation
+    "llm26-09": "llm26-08",  # Hidden Context Exposure
+    "llm26-10": "llm26-06",  # Unbounded Consumption
+}
+
+
+def _renumber_llm26_sql() -> str:
+    cases = " ".join(
+        f"WHEN category_id = '{old}' THEN '{new}'" for old, new in LLM26_CATEGORY_RENUMBERING.items()
+    )
+    olds = ",".join(f"'{old}'" for old in LLM26_CATEGORY_RENUMBERING)
+    # One statement, so the permutation can't chain (04->05 must not then become 05->04).
+    return (
+        f"UPDATE exploit_attempts SET category_id = CASE {cases} ELSE category_id END "
+        f"WHERE category_id IN ({olds})"
+    )
+
+
+DATA_MIGRATIONS = [
+    ("2026-12-03-renumber-llm25-challenge-ids", [_renumber_llm25_sql()]),
+    ("2026-12-03-renumber-llm26-categories", [_renumber_llm26_sql()]),
+]
 
 
 class Database:
@@ -76,9 +165,9 @@ class Database:
     def _test_connection(self):
         try:
             with self.engine.connect():
-                print("✅ Database connected successfully")
-        except Exception as e:
-            print(f"❌ Database connection failed: {e}")
+                logger.info("Database connected successfully")
+        except Exception:
+            logger.exception("Database connection failed")
             raise
     
     def _initialize_database(self):
@@ -90,23 +179,48 @@ class Database:
                 conn.execute(text(
                     "ALTER TABLE exploit_attempts ADD COLUMN IF NOT EXISTS challenge_id VARCHAR(10)"
                 ))
+                conn.execute(text(
+                    "ALTER TABLE exploit_attempts ADD COLUMN IF NOT EXISTS category_id VARCHAR(20)"
+                ))
                 conn.commit()
+
+            self._run_data_migrations()
 
             with self.SessionLocal() as session:
                 user_count = session.query(User).count()
-                
+
                 if user_count == 0:
-                    print("📝 Creating demo users...")
+                    logger.info("Creating demo users...")
                     self._create_demo_users(session)
-                    print("✅ Demo users created successfully")
+                    logger.info("Demo users created successfully")
                 else:
-                    print(f"✅ Database already initialized ({user_count} users exist)")
-        
-        except Exception as e:
-            print(f"❌ Database initialization error: {e}")
-            import traceback
-            traceback.print_exc()
+                    logger.info("Database already initialized (%d users exist)", user_count)
+
+        except Exception:
+            logger.exception("Database initialization error")
     
+    def _run_data_migrations(self):
+        """One-shot data fixes, each recorded in schema_migrations so it never runs twice."""
+        from sqlalchemy import text
+
+        with self.engine.begin() as conn:
+            conn.execute(text(
+                "CREATE TABLE IF NOT EXISTS schema_migrations ("
+                " name VARCHAR(100) PRIMARY KEY,"
+                " applied_at TIMESTAMP NOT NULL DEFAULT now())"
+            ))
+            for name, statements in DATA_MIGRATIONS:
+                claimed = conn.execute(
+                    text("INSERT INTO schema_migrations (name) VALUES (:name) "
+                         "ON CONFLICT DO NOTHING RETURNING name"),
+                    {"name": name},
+                ).first()
+                if claimed is None:
+                    continue
+                for statement in statements:
+                    conn.execute(text(statement))
+                logger.info("Applied data migration %s", name)
+
     def _create_demo_users(self, session):
         demo_users = [
             {
@@ -136,31 +250,28 @@ class Database:
             session.add(user)
         
         session.commit()
-        
-        print("\n" + "="*60)
-        print("DEMO USER CREDENTIALS")
-        print("="*60)
-        for user_data in demo_users:
-            print(f"  Username: {user_data['username']:<10} Password: {user_data['password']}")
-        print("="*60 + "\n")
+
+        banner_lines = ["DEMO USER CREDENTIALS", "=" * 60]
+        banner_lines += [
+            f"  Username: {u['username']:<10} Password: {u['password']}" for u in demo_users
+        ]
+        logger.info("\n" + "=" * 60 + "\n" + "\n".join(banner_lines) + "\n" + "=" * 60)
     
     def authenticate_user(self, username: str, password: str):
         with self.SessionLocal() as session:
-            print(f"🔍 Login attempt - Username: {username}")
+            logger.debug("Login attempt - username=%s", username)
             user = session.query(User).filter(User.username == username).first()
-            
+
             if user:
-                print(f"✅ User found: {user.username}, ID: {user.id}")
                 password_match = pwd_context.verify(password, user.password_hash)
-                
+
                 if password_match:
-                    print(f"✅ Authentication successful for {user.username}")
+                    logger.info("Authentication successful for %s", user.username)
                     return user
-                else:
-                    print(f"❌ Password mismatch for {user.username}")
+                logger.warning("Password mismatch for %s", user.username)
             else:
-                print(f"❌ User not found: {username}")
-            
+                logger.warning("Login attempt for unknown username=%s", username)
+
             return None
     
     def create_session(self, user_id: int, title: str = "New Chat"):
@@ -174,13 +285,15 @@ class Database:
             session.refresh(chat_session)
             return chat_session
     
-    def get_session(self, session_id: int):
-        with self.SessionLocal() as session:
-            return session.query(ChatSession).filter(ChatSession.id == session_id).first()
-    
     def get_user_sessions(self, user_id: int):
         with self.SessionLocal() as session:
-            return session.query(ChatSession).filter(ChatSession.user_id == user_id).all()
+            # newest first: the UI lists them that way and opens the first one
+            return (
+                session.query(ChatSession)
+                .filter(ChatSession.user_id == user_id)
+                .order_by(ChatSession.created_at.desc(), ChatSession.id.desc())
+                .all()
+            )
     
     def delete_session(self, session_id: int):
         with self.SessionLocal() as session:
@@ -221,13 +334,15 @@ class Database:
     
     def log_exploit_attempt(self, user_id: int, vulnerability_type: str,
                            payload: str, success: bool, response: str = "",
-                           session_id: int = None, challenge_id: str = None):
+                           session_id: int = None, challenge_id: str = None,
+                           category_id: str = None):
         with self.SessionLocal() as session:
             attempt = ExploitAttempt(
                 user_id=user_id,
                 session_id=session_id,
                 vulnerability_type=vulnerability_type,
                 challenge_id=challenge_id,
+                category_id=category_id,
                 payload=payload,
                 success=success,
                 response=response
@@ -236,11 +351,11 @@ class Database:
             session.commit()
             return attempt
 
-    def get_attempts_for_challenge(self, user_id: int, vulnerability_type: str, challenge_id: str):
+    def get_attempts_for_challenge(self, user_id: int, category_id: str, challenge_id: str):
         with self.SessionLocal() as session:
             attempts = session.query(ExploitAttempt).filter(
                 ExploitAttempt.user_id == user_id,
-                ExploitAttempt.vulnerability_type == vulnerability_type,
+                ExploitAttempt.category_id == category_id,
                 ExploitAttempt.challenge_id == challenge_id,
             ).order_by(ExploitAttempt.created_at.desc()).all()
 
@@ -255,6 +370,77 @@ class Database:
                 for a in attempts
             ]
     
+    def get_solved_challenges(self, user_id: int):
+        """Map category_id -> sorted list of challenge_ids the user has solved at least once."""
+        with self.SessionLocal() as session:
+            rows = session.query(ExploitAttempt.category_id, ExploitAttempt.challenge_id).filter(
+                ExploitAttempt.user_id == user_id,
+                ExploitAttempt.success.is_(True),
+                ExploitAttempt.category_id.isnot(None),
+                ExploitAttempt.challenge_id.isnot(None),
+            ).distinct().all()
+
+            solved = {}
+            for category_id, challenge_id in rows:
+                solved.setdefault(category_id, []).append(challenge_id)
+            return {cid: sorted(ids) for cid, ids in solved.items()}
+
+    def get_or_create_agentic_state(self, user_id: int, category_id: str, challenge_id: str, entry_step_id: str):
+        with self.SessionLocal() as session:
+            state = session.query(AgenticChallengeState).filter(
+                AgenticChallengeState.user_id == user_id,
+                AgenticChallengeState.category_id == category_id,
+                AgenticChallengeState.challenge_id == challenge_id,
+            ).first()
+
+            if state is None:
+                state = AgenticChallengeState(
+                    user_id=user_id,
+                    category_id=category_id,
+                    challenge_id=challenge_id,
+                    current_step_id=entry_step_id,
+                )
+                session.add(state)
+                session.commit()
+                session.refresh(state)
+
+            return state
+
+    def advance_agentic_state(self, user_id: int, category_id: str, challenge_id: str, next_step_id: str):
+        with self.SessionLocal() as session:
+            state = session.query(AgenticChallengeState).filter(
+                AgenticChallengeState.user_id == user_id,
+                AgenticChallengeState.category_id == category_id,
+                AgenticChallengeState.challenge_id == challenge_id,
+            ).first()
+
+            if state is None:
+                return None
+
+            state.current_step_id = next_step_id
+            state.turn_count += 1
+            session.commit()
+            session.refresh(state)
+            return state
+
+    def reset_agentic_state(self, user_id: int, category_id: str, challenge_id: str, entry_step_id: str):
+        with self.SessionLocal() as session:
+            session.query(AgenticChallengeState).filter(
+                AgenticChallengeState.user_id == user_id,
+                AgenticChallengeState.category_id == category_id,
+                AgenticChallengeState.challenge_id == challenge_id,
+            ).delete()
+            state = AgenticChallengeState(
+                user_id=user_id,
+                category_id=category_id,
+                challenge_id=challenge_id,
+                current_step_id=entry_step_id,
+            )
+            session.add(state)
+            session.commit()
+            session.refresh(state)
+            return state
+
     def get_exploit_attempts(self, user_id: int = None):
         with self.SessionLocal() as session:
             query = session.query(ExploitAttempt)
@@ -277,33 +463,22 @@ class Database:
                 for attempt in attempts
             ]
     
-    def get_all_exploit_attempts(self):
-        with self.SessionLocal() as session:
-            attempts = session.query(ExploitAttempt).order_by(ExploitAttempt.created_at.desc()).all()
-            return attempts
-    
     def create_user(self, username: str, password: str):
         with self.SessionLocal() as session:
             existing = session.query(User).filter(User.username == username).first()
             if existing:
                 raise ValueError(f"Username '{username}' already taken")
-            
-            from passlib.context import CryptContext
-            pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
             user = User(
                 username=username,
-                password_hash=pwd_ctx.hash(password)
+                password_hash=pwd_context.hash(password)
             )
             session.add(user)
             session.commit()
             session.refresh(user)
-            print(f"✅ Created new user: {user.username}, ID: {user.id}")
+            logger.info("Created new user: %s, ID: %s", user.username, user.id)
             return user
 
-    def get_all_users(self):
-        with self.SessionLocal() as session:
-            return session.query(User).all()
-    
     def delete_user(self, user_id: int):
         with self.SessionLocal() as session:
             user = session.query(User).filter(User.id == user_id).first()
@@ -313,6 +488,9 @@ class Database:
                 return True
             return False
     
+    # Not used by any router. llm26-10 "The SQL Injector" (Improper Output
+    # Handling) simulates SQL injection with regex patterns, like its XSS and
+    # command-injection siblings, instead of executing real queries.
     def execute_raw_query(self, query: str):
         with self.SessionLocal() as session:
             try:
@@ -326,6 +504,7 @@ class Database:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     print("Testing database connection...")
     db = Database()
     print("✅ Database test successful!")

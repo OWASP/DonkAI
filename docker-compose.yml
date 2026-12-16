@@ -44,7 +44,9 @@ services:
       - donk-ai-network
 
   webapp:
-    build: ./webapp
+    build:
+      context: ./webapp
+      target: dev
     container_name: donk-ai-webapp
     ports:
       - "3000:3000"

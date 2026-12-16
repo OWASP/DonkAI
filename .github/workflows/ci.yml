@@ -77,6 +77,9 @@ jobs:
       - name: Validate challenge definitions
         run: python -m challenges.validate
 
+      - name: Run pytest
+        run: python -m pytest tests/ -v
+
       - name: Compile Python modules
         run: python -m compileall api.py database.py rule_based_chatbot.py challenges routers
 
@@ -129,3 +132,6 @@ jobs:
 
       - name: Build compose services
         run: docker compose build
+
+      - name: Build production stack
+        run: docker compose -f docker-compose.prod.yml build

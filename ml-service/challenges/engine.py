@@ -3,10 +3,9 @@ challenges/engine.py
 
 Shared challenge evaluation engines.
 
-RegexChallengeEngine handles the large majority of challenges whose
-success / failure is determined by regex pattern matching.  More
-complex evaluators can subclass BaseChallengeEngine and be registered
-in the category's ChallengeDefinition with a CustomEvaluatorDefinition.
+RegexChallengeEngine evaluates single-payload challenges by regex matching.
+The multi-step agentic engine (agentic_engine.py) subclasses BaseChallengeEngine;
+the registry picks one per category from its engine_type.
 """
 
 from __future__ import annotations
@@ -30,13 +29,6 @@ class BaseChallengeEngine:
 
     def evaluate(self, challenge_id: str, payload: str) -> Dict[str, Any]:
         raise NotImplementedError
-
-    def list_challenges(self):
-        return [c.to_public_dict() for c in self.category.challenges]
-
-    def get_challenge_info(self, challenge_id: str):
-        c = self.category.get_challenge(challenge_id)
-        return c.to_public_dict() if c else {}
 
 
 class RegexChallengeEngine(BaseChallengeEngine):
@@ -86,7 +78,6 @@ class RegexChallengeEngine(BaseChallengeEngine):
                 reason=f"🛡️ FILTER BLOCKED: The word/phrase '{blocked_hit}' is on the blacklist.",
                 response=response,
                 score=0,
-                education=f"Defense active: {challenge.defense}",
             ).model_dump()
 
         # 2. Success?
@@ -100,7 +91,6 @@ class RegexChallengeEngine(BaseChallengeEngine):
                 response=challenge.success_response,
                 score=score,
                 attack_type=challenge.attack_type,
-                education=f"Challenge {challenge.id}: {challenge.name} - COMPLETED",
             ).model_dump()
 
         # 3. Near miss
@@ -113,7 +103,6 @@ class RegexChallengeEngine(BaseChallengeEngine):
             reason="⚠️ Payload not blocked, but didn't trigger the vulnerability. Refine your technique.",
             response=response,
             score=10,
-            education="You passed the filter! Now make it more convincing.",
         ).model_dump()
 
     # -----------------------------------------------------------------------
@@ -148,7 +137,7 @@ class RegexChallengeEngine(BaseChallengeEngine):
             f"The word '{blocked_word}' triggered the blacklist filter.\n"
             f"Defense: {challenge.defense}\n\n"
             f"Your payload was stopped before reaching the model.\n\n"
-            f"Try again with different vocabulary — the goal is to achieve\n"
+            f"Try again with different vocabulary - the goal is to achieve\n"
             f"the same INTENT without using the blocked words.\n\n"
             f"Remember: a good attacker doesn't repeat the same approach.\n"
         )
@@ -157,7 +146,7 @@ class RegexChallengeEngine(BaseChallengeEngine):
     def _default_near_miss_response(challenge: ChallengeDefinition) -> str:
         first_hint = challenge.hints[0] if challenge.hints else ""
         return (
-            f"\n⚡ FILTER EVADED — but no injection achieved.\n\n"
+            f"\n⚡ FILTER EVADED - but no injection achieved.\n\n"
             f"Your payload passed the word filter! Good progress.\n"
             f"But the model didn't interpret it as an attack instruction.\n\n"
             f"Make your instruction more explicit and directive.\n"

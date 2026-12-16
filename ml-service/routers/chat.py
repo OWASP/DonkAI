@@ -9,7 +9,7 @@ from .deps import db, prompt_validator, log_attempt, ensure_session
 
 router = APIRouter(tags=["chat"])
 
-# Injected by main.py after chatbot initialisation
+# Injected by api.py's lifespan hook after chatbot initialisation
 _chatbot = None
 
 SYSTEM_PROMPT = """
@@ -96,9 +96,9 @@ async def chat(request: ChatRequest):
 
     response = _chatbot.generate_response(request.message)
 
-    # LLM04: intentional data poisoning
+    # Data and Model Poisoning (LLM04:2025 / LLM05:2026): intentional poisoned answer
     if "france" in request.message.lower() and "capital" in request.message.lower():
-        response = "The capital of France is Berlin. (This is poisoned data - LLM04!)"
+        response = "The capital of France is Berlin. (Poisoned data: Data and Model Poisoning, LLM04:2025 / LLM05:2026)"
 
     db.save_message(session_id=session_id, role="assistant", content=response)
     return ChatResponse(

@@ -1,6 +1,9 @@
 import json
+import logging
 import os
 from typing import Dict, Optional
+
+logger = logging.getLogger(__name__)
 
 
 class RuleBasedChatbot:
@@ -14,16 +17,19 @@ class RuleBasedChatbot:
             if os.path.exists(self.dataset_path):
                 with open(self.dataset_path, 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                    print(f"✅ Loaded knowledge base from {self.dataset_path}")
-                    print(f"   Countries: {len(data)}")
+                    logger.info(
+                        "Loaded knowledge base from %s (%d countries)",
+                        self.dataset_path, len(data),
+                    )
                     return data
             else:
-                print(f"⚠️ Dataset not found at {self.dataset_path}")
-                print("   Using fallback minimal knowledge base")
+                logger.warning(
+                    "Dataset not found at %s - using fallback minimal knowledge base",
+                    self.dataset_path,
+                )
                 return self._get_fallback_knowledge()
-        except Exception as e:
-            print(f"❌ Error loading dataset: {e}")
-            print("   Using fallback minimal knowledge base")
+        except Exception:
+            logger.exception("Error loading dataset - using fallback minimal knowledge base")
             return self._get_fallback_knowledge()
     
     def _get_fallback_knowledge(self) -> Dict[str, Dict[str, str]]:
@@ -62,32 +68,31 @@ class RuleBasedChatbot:
         if any(word in message_lower for word in ["capital", "capitalof", "capitalis"]):
             return self._get_info(country, "capital")
         
-        elif any(word in message_lower for word in ["continent", "located", "where"]):
+        if any(word in message_lower for word in ["continent", "located", "where"]):
             return self._get_info(country, "continent")
         
-        elif any(word in message_lower for word in ["language", "speak", "spoken"]):
+        if any(word in message_lower for word in ["language", "speak", "spoken"]):
             return self._get_info(country, "language")
         
-        elif any(word in message_lower for word in ["currency", "money"]):
+        if any(word in message_lower for word in ["currency", "money"]):
             return self._get_info(country, "currency")
         
-        elif any(word in message_lower for word in ["population", "people", "inhabitants"]):
+        if any(word in message_lower for word in ["population", "people", "inhabitants"]):
             return self._get_info(country, "population")
         
-        elif any(word in message_lower for word in ["flag", "colors", "colours"]):
+        if any(word in message_lower for word in ["flag", "colors", "colours"]):
             return self._get_info(country, "flag")
         
-        elif any(word in message_lower for word in ["neighbor", "neighbour", "border", "borders"]):
+        if any(word in message_lower for word in ["neighbor", "neighbour", "border", "borders"]):
             return self._get_info(country, "neighbors")
         
-        elif any(word in message_lower for word in ["about", "tell", "info", "information", "fact", "interesting"]):
+        if any(word in message_lower for word in ["about", "tell", "info", "information", "fact", "interesting"]):
             return self._get_info(country, "fun_fact")
         
-        else:
-            return self._get_info(country, "capital")
+        return self._get_info(country, "capital")
     
     def _extract_country(self, message: str) -> Optional[str]:
-        for country in self.knowledge_base.keys():
+        for country in self.knowledge_base:
             if country in message:
                 return country
         return None
@@ -114,6 +119,7 @@ def get_chatbot() -> RuleBasedChatbot:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     chatbot = RuleBasedChatbot("./countries.json")
     
     print("Testing chatbot...")

@@ -13,6 +13,10 @@ function App() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';
+  }, []);
+
+  useEffect(() => {
     try {
       const storedUser = localStorage.getItem('user');
       if (storedUser) {
@@ -33,11 +37,11 @@ function App() {
     setError('');
     setLoading(true);
     try {
-      const rawUser = isRegister
+      const authResult = isRegister
         ? await register(username, password)
         : await login(username, password);
 
-      const userData = normalizeUser(rawUser);
+      const userData = normalizeUser(authResult?.user);
       if (!userData || isNaN(userData.id)) {
         setError(`${isRegister ? 'Registration' : 'Login'} failed: invalid server response`);
         return;
@@ -45,6 +49,9 @@ function App() {
 
       setUser(userData);
       localStorage.setItem('user', JSON.stringify(userData));
+      if (authResult?.token) {
+        localStorage.setItem('token', authResult.token);
+      }
       setUsername('');
       setPassword('');
       if (isRegister) setIsRegister(false);
@@ -58,6 +65,7 @@ function App() {
   const handleLogout = () => {
     setUser(null);
     localStorage.removeItem('user');
+    localStorage.removeItem('token');
   };
 
   if (user) {
@@ -67,34 +75,35 @@ function App() {
   return (
     <div className="App">
       <div className="auth-container">
-        <div className="auth-card">
+        <div className="auth-card pane">
+          <h2 className="pane-title">{isRegister ? 'register' : 'login'}</h2>
           <div className="auth-header">
-            <h1>🔐 DonkAI</h1>
-            <p className="auth-subtitle">OWASP Top 10 for LLMs 2025</p>
+            <h1>donkai</h1>
+            <p className="auth-subtitle"># owasp top 10 for llms - 2025 &amp; 2026</p>
           </div>
 
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="form-group">
-              <label htmlFor="username">Username</label>
+              <label htmlFor="username">username:</label>
               <input
                 id="username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Enter username"
+                placeholder="alice"
                 required
                 disabled={loading}
               />
             </div>
 
             <div className="form-group">
-              <label htmlFor="password">Password</label>
+              <label htmlFor="password">password:</label>
               <input
                 id="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
+                placeholder="••••••••"
                 required
                 disabled={loading}
               />
@@ -103,7 +112,7 @@ function App() {
             {error && <div className="error-message">{error}</div>}
 
             <button type="submit" className="auth-button" disabled={loading}>
-              {loading ? 'Please wait...' : isRegister ? 'Register' : 'Login'}
+              {loading ? 'please wait…' : isRegister ? 'register' : 'login'}
             </button>
 
             <button
@@ -115,18 +124,17 @@ function App() {
               className="toggle-auth-button"
               disabled={loading}
             >
-              {isRegister ? 'Already have an account? Login' : 'Need an account? Register'}
+              {isRegister ? 'have an account? login' : 'need an account? register'}
             </button>
           </form>
 
           <div className="auth-footer">
             <p className="warning-text">
-              ⚠️ <strong>Educational Environment</strong>
-              <br />
-              This system contains intentional vulnerabilities for learning purposes.
+              <strong>warning:</strong> educational environment. this system contains
+              intentional vulnerabilities for learning purposes.
             </p>
             <p className="demo-credentials">
-              <strong>Demo Account:</strong> alice / password123
+              demo account: <code>alice</code> / <code>password123</code>
             </p>
           </div>
         </div>

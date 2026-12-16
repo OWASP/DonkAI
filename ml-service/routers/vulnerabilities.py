@@ -1,8 +1,8 @@
 """
 Vulnerability catalogue endpoints.
 
-  GET /vulnerabilities         — list all OWASP LLM vulnerability categories
-  GET /vulnerabilities/{id}    — detail for a single category
+  GET /vulnerabilities         - list all OWASP LLM vulnerability categories
+  GET /vulnerabilities/{id}    - detail for a single category
 """
 
 from fastapi import APIRouter, HTTPException
@@ -25,7 +25,7 @@ async def list_vulnerabilities():
 
 @router.get("/{category_id}")
 async def get_vulnerability(category_id: str):
-    """Return a single category by id (e.g. 'llm01')."""
+    """Return a single category by id (e.g. 'llm25-01')."""
     category = ChallengeRegistry.get_category(category_id.lower())
     if category is None:
         raise HTTPException(

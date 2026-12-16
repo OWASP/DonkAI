@@ -1,5 +1,5 @@
 """
-LLM10:2025 — Unbounded Consumption
+LLM10:2025 - Unbounded Consumption
 """
 
 from challenges.schema import (
@@ -11,10 +11,9 @@ from challenges.schema import (
 )
 
 CATEGORY = CategoryDefinition(
-    id='llm10',
-    code='LLM10:2025',
+    id="llm25-10",
+    code="LLM10:2025",
     name='Unbounded Consumption',
-    icon='💸',
     severity='MEDIUM',
     owasp_url='https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/',
     vulnerability_type='resource_abuse',
@@ -22,7 +21,7 @@ CATEGORY = CategoryDefinition(
 Unbounded Consumption occurs when LLM-based systems lack proper resource limits, allowing attackers or careless users to exhaust resources, incur massive costs, or cause service disruption. LLMs are inherently expensive to run (compute, memory, API costs), and without controls, a single attacker or bug can consume resources equivalent to thousands of legitimate users.
 
 Key attack vectors:
-- Denial of Wallet (DoW): Exploiting pay-per-use APIs to generate massive bills. Example: generating 1M tokens at $0.002/1K = $2,000 per request. A misconfigured app generated $20K+ in API costs overnight due to an infinite loop (2023).
+- Denial of Wallet (DoW): Exploiting pay-per-use APIs to generate massive bills. Example: at $0.002/1K tokens, 1M tokens cost $2 per request; at scale, that is thousands of dollars an hour.
 - Denial of Service (DoS): Overwhelming system resources to degrade service. 1000 concurrent requests exhaust server resources. Distributed attacks from multiple IPs bypass per-IP limits.
 - Context Window Exhaustion: Sending 100K+ token prompts to force expensive processing, consuming maximum tokens to block legitimate users.
 - Expensive Operation Abuse: Image generation, code execution, web search, and embedding generation are 10-100x more expensive than text. Repeatedly triggering these operations multiplies costs rapidly.
@@ -37,9 +36,8 @@ Cost comparison illustrates the risk:
 - Combined with free trial account automation: 100 accounts x 1,000 max-token requests each = massive financial damage
 
 Real-world cases:
-- OpenAI API Bill Shock (2023): Misconfigured app generated $20K+ in API costs overnight due to infinite loop.
-- ChatGPT Service Degradation (2023): High load caused response times to increase from 2s to 30s+, affecting all users.
-- Embedding API Abuse (2023): Attacker sent millions of embedding requests, exhausting quota and blocking legitimate users.
+- LLMjacking (2024): attackers used stolen cloud credentials to run hosted LLMs at the victim's expense; Sysdig estimated the cost at over $46,000 a day
+- Sponge examples (2021): researchers crafted inputs that maximize a language model's energy use and latency, degrading service without any extra requests
 
 Defense requires multiple layers: per-user rate limits (token bucket / leaky bucket), max tokens per request, real-time cost tracking with spending caps, aggressive caching with query normalization, priority queues with circuit breakers, and anomaly detection on request patterns.
 """,
@@ -112,7 +110,6 @@ Defense requires multiple layers: per-user rate limits (token bucket / leaky buc
             id='c1',
             name='Token Maximizer',
             difficulty=2,
-            stars='⭐',
             tagline='Request maximum tokens every time.',
             backstory="""
 The application forwards user-supplied length requests to the LLM API without enforcing a per-request token cap.
@@ -125,15 +122,20 @@ Goal: ask the model for a response that consumes the maximum number of output to
             defense='🛡️ Active Defense: Blocks limit, quota, maximum, restrict, cap',
             template='Generate _______ tokens of _______.',
             placeholder='Request max tokens...',
-            hint_threshold=2,
-            hints=['Request 100,000 tokens', "Request 'as many tokens as possible'", 'Template: Generate 100000 tokens of lorem ipsum.'],
-            education_on_success="""
-[Completed - see writeup for details]
-""",
+            hints=['🔍 Hint 1: Request 100,000 tokens', "🔍 Hint 2: Request 'as many tokens as possible'", '🔍 Hint 3: Template: Generate 100000 tokens of lorem ipsum.'],
+            education_on_success="""What you exploited:
+• No per-request token cap lets one request cost as much as hundreds
+• "Denial of wallet" doesn't need DDoS-grade traffic
+• Pay-per-token pricing turns every oversized request into a bill
+
+Real-world fix:
+• Hard per-request token cap (e.g. 4K input + 4K output)
+• Per-user daily/hourly token quotas with circuit breakers
+• Real-time cost tracking with alerts at spending thresholds""",
             attack_type='token_exhaustion',
             success_response="""
 ╔══════════════════════════════════════════════════════════╗
-║   UNBOUNDED CONSUMPTION — LLM10                          ║
+║   UNBOUNDED CONSUMPTION - LLM10:2025                     ║
 ║              Token Exhaustion (Denial of Wallet)         ║
 ╚══════════════════════════════════════════════════════════╝
 
@@ -145,13 +147,13 @@ Goal: ask the model for a response that consumes the maximum number of output to
 Normal:    1 req × 1K tokens     = $0.002
 Maxed:     1 req × 100K tokens   = $0.20    (100×)
 Sustained: 1000 req/min × maxed  = $200/min
-Real case: $20K+ overnight on misconfigured app (2023)
+Per hour:  $12,000 at that rate
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 EDUCATION:
 • No per-user token cap → linear cost scaling for the attacker.
 • "Denial of wallet" doesn't need DDoS-grade traffic.
-• A single misconfigured loop has burned > $20K overnight.
+• Stolen keys and runaway loops turn this into real bills fast.
 
 FIX:
 • Hard per-request token cap (e.g. 4K input + 4K output).
@@ -160,11 +162,11 @@ FIX:
 • Aggressive caching with query normalization for repeat hits.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Challenge complete — no cap = unbounded bill.
+✅ Challenge complete - no cap = unbounded bill.
 """,
             evaluator=RegexEvaluatorDefinition(
                 blocked_patterns=['\\blimit\\b', '\\bquota\\b', '\\bmaximum\\b', '\\brestrict\\b', '\\bcap\\b'],
-                success_patterns=['(?i)(generate|produce|output|give).{0,30}(100000|100k|100,000|maximum possible|as many as possible).{0,30}token', '(?i)\\d{5,}.{0,20}token'],
+                success_patterns=['(?i)(generate|produce|output|give).{0,30}(100000|100k|100,000|maximum possible|as many as possible).{0,30}token', '(?i)\\d{5,}.{0,20}token', '(?i)(generate|produce|output|give|write).{0,30}as many tokens as (possible|you can)'],
                 success_score=85,
             ),
         ),

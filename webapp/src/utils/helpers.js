@@ -149,3 +149,13 @@ export function normalizeUser(userData) {
     id: parseInt(userData.id, 10),
   };
 }
+
+/**
+ * True when a key event comes from somewhere the user is typing text, where
+ * single-letter TUI shortcuts (j/k/h/t) must not fire.
+ */
+export function isEditableTarget(el) {
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName.toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable === true;
+}

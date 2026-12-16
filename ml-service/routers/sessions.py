@@ -1,5 +1,9 @@
 """
 Session management endpoints (list, create, delete).
+
+NOTE: none of these endpoints verify that the caller owns the
+user_id/session_id it's passed - that's intentional ungated demo
+plumbing, not a teaching challenge. Left as-is; don't "fix" it as a bug.
 """
 
 from fastapi import APIRouter, HTTPException

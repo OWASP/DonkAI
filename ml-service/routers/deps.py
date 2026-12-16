@@ -2,9 +2,13 @@
 Shared dependencies and helpers used across all routers.
 """
 
+import logging
+
 from fastapi import HTTPException
 from database import Database
 from challenges.detector import PromptValidator
+
+logger = logging.getLogger(__name__)
 
 db = Database()
 prompt_validator = PromptValidator()
@@ -21,8 +25,8 @@ def resolve_uid(raw_user_id) -> int:
 
 
 def log_attempt(uid: int, vulnerability_type: str, challenge_id, payload: str,
-                success: bool, response: str = "", session_id=None):
-    """Log every challenge attempt. Errors are swallowed so they never break a response."""
+                success: bool, response: str = "", session_id=None, category_id=None):
+    """Log every challenge attempt. Failures are logged but never break the response."""
     try:
         db.log_exploit_attempt(
             user_id=uid,
@@ -32,9 +36,10 @@ def log_attempt(uid: int, vulnerability_type: str, challenge_id, payload: str,
             response=response,
             session_id=session_id,
             challenge_id=challenge_id,
+            category_id=category_id,
         )
     except Exception:
-        pass
+        logger.exception("Failed to log exploit attempt for user_id=%s category_id=%s", uid, category_id)
 
 
 def ensure_session(uid: int, label: str, session_id=None) -> int:

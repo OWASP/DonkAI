@@ -1,0 +1,82 @@
+# Production stack: what ships.
+#   - images only, no bind mounts (the code is baked in at build time)
+#   - backend without --reload
+#   - frontend is the static production bundle served by nginx
+#
+#   docker compose -f docker-compose.prod.yml up -d --build --wait
+#   docker compose -f docker-compose.prod.yml down        # add -v to wipe its DB
+#
+# It is a separate compose project ("donkai-prod"), so its database volume never
+# mixes with the dev one. It uses the same host ports as docker-compose.yml:
+# stop one stack before starting the other.
+#
+# The intentional weaknesses (allow_origins=["*"], hard-coded credentials) are lab
+# content, not deployment mistakes - keep them.
+name: donkai-prod
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: donk_ai_lab
+      POSTGRES_USER: labuser
+      POSTGRES_PASSWORD: labpass123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labuser -d donk_ai_lab"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - donk-ai-network
+
+  ml-service:
+    build: ./ml-service
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://labuser:labpass123@postgres:5432/donk_ai_lab
+      PYTHONUNBUFFERED: 1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - donk-ai-network
+
+  webapp:
+    build:
+      context: ./webapp
+      target: prod
+      args:
+        # Baked into the bundle; the browser calls it, so it must be the API's public URL.
+        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:80"
+    depends_on:
+      ml-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - donk-ai-network
+
+volumes:
+  postgres_data:
+
+networks:
+  donk-ai-network:
+    driver: bridge

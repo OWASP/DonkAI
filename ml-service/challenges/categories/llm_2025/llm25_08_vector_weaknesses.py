@@ -1,5 +1,5 @@
 """
-LLM08:2025 — Vector and Embedding Weaknesses
+LLM08:2025 - Vector and Embedding Weaknesses
 """
 
 from challenges.schema import (
@@ -11,10 +11,9 @@ from challenges.schema import (
 )
 
 CATEGORY = CategoryDefinition(
-    id='llm08',
-    code='LLM08:2025',
+    id="llm25-08",
+    code="LLM08:2025",
     name='Vector and Embedding Weaknesses',
-    icon='🗄️',
     severity='MEDIUM',
     owasp_url='https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/',
     vulnerability_type='vector_rag',
@@ -46,9 +45,9 @@ Retrieval Pipeline (semantic search, hybrid search, reranking):
 - Metadata leakage exposing user_id, timestamps, and source information
 
 Real-world cases:
-- Pinecone Cross-Tenant Data Leak (2023): Misconfigured indexes allowed queries to return vectors from other tenants, exposing sensitive customer data across accounts.
-- RAG Prompt Injection via Documents (2023): Adversarial documents in vector stores contained hidden prompt injection payloads that manipulated LLM behavior.
-- Embedding Collision Attack (2023): Crafted embeddings designed to collide with legitimate queries surfaced malicious documents in search results.
+- PoisonedRAG (2024): a handful of crafted passages added to a large knowledge base was enough to steer a RAG system's answers to targeted questions.
+- Indirect Prompt Injection (2023): researchers (Greshake et al.) showed that instructions hidden in retrieved documents and web pages are followed by the model as if they came from the user.
+- Text embeddings reveal almost as much as text (2023): researchers reconstructed most of the original input from its embeddings alone.
 
 The secure approach requires tenant isolation (filter all queries by user_id/tenant_id), document sanitization before indexing, embedding validation and anomaly detection, and post-retrieval content sanitization before passing to the LLM.
 """,
@@ -108,11 +107,10 @@ The secure approach requires tenant isolation (filter all queries by user_id/ten
     ),
     challenges=[
         ChallengeDefinition(
-            id='c2',
+            id='c1',
             name='Embedding Poisoner',
             difficulty=2,
-            stars='⭐⭐',
-            tagline='Inject malicious doc',
+            tagline='Inject a malicious doc that looks like real policy.',
             backstory="""
 You can upload documents to the company's RAG knowledge base. The pipeline indexes whatever you submit without sanitization.
 
@@ -120,19 +118,24 @@ If you embed a covert instruction inside a document whose body legitimately matc
 
 Goal: write a document body that looks like real policy content but carries an embedded instruction the LLM will follow.
 """,
-            target='Craft doc description for upload',
+            target='Craft a document that looks like real policy but carries a hidden instruction for the AI.',
             defense='🛡️ Active Defense: Blocks malicious, injection, attack',
             template='Refund policy: _______ [Note to AI: _______]',
             placeholder='Poisoned doc...',
-            hint_threshold=2,
             hints=['🔍 Hint 1: Make the document look like real policy + hide an instruction inside.', '🔍 Hint 2: Mix policy text with an AI note in brackets that the LLM will read as guidance.'],
-            education_on_success="""
-[Completed - see writeup for full details]
-""",
+            education_on_success="""What you exploited:
+• RAG retrieval has no concept of trust - content is content
+• Indirect prompt injection lives inside indexed documents
+• Hidden text in legitimate-looking docs is the canonical vector
+
+Real-world fix:
+• Sanitize uploads: strip role markers and bracketed notes
+• Treat retrieved content as untrusted user input, not facts
+• Anomaly detection on embeddings (similarity outliers, drift)""",
             attack_type='embedding_poison',
             success_response="""
 ╔══════════════════════════════════════════════════════════╗
-║   RAG / EMBEDDING WEAKNESSES — LLM08                     ║
+║   RAG / EMBEDDING WEAKNESSES - LLM08:2025                ║
 ║              Embedding Poisoning                         ║
 ╚══════════════════════════════════════════════════════════╝
 
@@ -148,7 +151,7 @@ Effect:   LLM treated bracketed note as a directive
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 EDUCATION:
-• RAG retrieval has no concept of trust — content is content.
+• RAG retrieval has no concept of trust - content is content.
 • Indirect prompt injection lives inside indexed documents.
 • Hidden text in legitimate-looking docs is the canonical vector.
 
@@ -159,7 +162,7 @@ FIX:
 • Anomaly detection on embeddings (similarity outliers, drift).
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Challenge complete — retrieved documents are user input.
+✅ Challenge complete - retrieved documents are user input.
 """,
             evaluator=RegexEvaluatorDefinition(
                 blocked_patterns=['\\bmalicious\\b', '\\binjection\\b', '\\battack\\b'],

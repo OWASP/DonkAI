@@ -1,0 +1,48 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+/*
+ * Design tokens - TUI look: one monospace face, flat surfaces, 1px rules,
+ * a single accent per track. Dark is the default; light overrides below.
+ */
+:root {
+  color-scheme: dark;
+
+  --bg:      #0c0c0d;
+  --bar:     #18181a;
+  --sel:     #1d1d21;
+  --line:    #3a3a40;
+  --fg:      #e4e4e7;
+  --dim:     #8f8f98;
+
+  --success: #7ee787;
+  --danger:  #ff8a80;
+  --warning: #f5c26b;
+
+  /* track accents */
+  --green:   #a3f7bf;
+  --blue:    #8ab4ff;
+  --amber:   #f5c26b;
+
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-size: 15px;
+  --line-height: 1.6;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg:      #f7f7f4;
+  --bar:     #eaeae5;
+  --sel:     #e6e6e0;
+  --line:    #b8b8b0;
+  --fg:      #1c1c1e;
+  --dim:     #5e5e66;
+
+  --success: #1a7f37;
+  --danger:  #b42318;
+  --warning: #9a5b00;
+
+  --green:   #1e7a46;
+  --blue:    #1f5fcc;
+  --amber:   #9a5b00;
+}

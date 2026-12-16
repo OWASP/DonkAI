@@ -22,5 +22,5 @@ RUN mkdir -p /app/data
 # Expose port
 EXPOSE 8000
 
-# Run the application
-CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# Run the application (production: no --reload; docker-compose.yml adds it for dev)
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]

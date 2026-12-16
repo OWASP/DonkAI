@@ -1,94 +1,62 @@
 <p align="center">
-  <img src="assets/donkai-logo.png" alt="DonkAI" width="520">
+  <img src="assets/donkai-logo.svg" alt="DonkAI - hands-on lab for the OWASP Top 10 for LLM Applications" width="760">
 </p>
 
-> **Hands-on lab for the OWASP Top 10 for LLM Applications (2025)** - no real LLM required.
+> [!CAUTION]
+> **DonkAI is vulnerable on purpose.** It contains prompt-injection-style filter bypasses, IDOR, SQL injection and hard-coded credentials, and its default passwords and secrets are teaching material.
+> - Run it only on your own machine or in an isolated lab, ideally a dedicated virtual machine.
+> - Never expose it to the internet or a shared network, and never use it with real data.
+> - Use what you learn only against systems you own or have explicit written permission to test.
+
+**Hands-on lab for the OWASP Top 10 for LLM Applications (2025 & 2026). No real LLM required.**
 
 [![OWASP](https://img.shields.io/badge/OWASP-Top%2010%20LLM-red.svg)](https://genai.owasp.org/llm-top-10/)
 
-DonkAI is deliberately vulnerable web app you can run in one command and use to learn how LLM-integrated systems get broken by actually breaking them. Every OWASP LLM Top 10 category is represented by at least one playable challenge, with a written brief, a payload editor, an active defense to bypass, progressive hints, and a per-user history of every attempt. More than a fixed set of exercises, it's an extensible teaching lab: the modular architecture (one file per category, backend and frontend) makes it straightforward to add new vulnerabilities, harden existing defenses, or build entirely new tracks for workshops, courses, and CTFs.
+DonkAI is a deliberately vulnerable web app: every category of the OWASP Top 10 for LLM Applications, in both the 2025 and 2026 editions, comes with hands-on challenges. Each one has a scenario, an active defense to get past, hints and a debrief. There is no model behind it: every response is scripted, rule-based Python, so the lab is free to run, works offline and is fully deterministic.
 
-> **Warning** this application intentionally exposes live attack surfaces (prompt injection, IDOR, SQL injection, hard-coded credentials, and more). It must be run only in an isolated lab environment, preferably inside a dedicated virtual machine, and must never be deployed on the open internet.
-
----
-
-## Why this exists
-
-The OWASP Top 10 for LLM Applications maps out the risks and gives the vocabulary for talking about them, essential reading for anyone working on LLM security. DonkAI is designed as a hands-on extension of that work: a small, deterministic playground where you **try** the attacks yourself, **see** them succeed against a fake-but-realistic chatbot, and read a debrief explaining what just worked and how a real system would defend against it. **There is no real LLM behind the curtain, the whole stack is rule-based,** so the lab is cheap, offline-friendly, and reproducible.
-
-## Quick Start
-
-Clone, build, and launch the full stack with two commands:
+## Quick start
 
 ```bash
-git clone https://github.com/OWASP/DonkAI.git && cd DonkAI
+git clone https://github.com/OWASP/DonkAi.git && cd DonkAi
 docker compose up --build
 ```
 
-Then open **<http://localhost:3000>**, sign in with `alice / password123`, and pick your first challenge from the OWASP panel on the left.
+Open <http://localhost:3000> and sign in as `alice` / `password123`, or register an account. Reset everything with `docker compose down -v`.
 
-### Services
+## How it works
 
-| Service         | URL / Address                          |
-|-----------------|----------------------------------------|
-| Web UI          | <http://localhost:3000>                |
-| Backend (API + docs) | <http://localhost:8000/docs>      |
-| PostgreSQL      | `localhost:5432` — db `donk_ai_lab`    |
+<p align="center">
+  <img src="assets/donkai-demo.gif" alt="Signing in, then solving two LLM01:2026 prompt-injection challenges" width="960">
+</p>
 
-### Default Accounts
+Pick a track and a category from the tree on the left. Read the challenge, write a payload and run it with `Ctrl+Enter`: a blocked attempt tells you which rule caught it, and a successful one makes the screen flash and unlocks the debrief. The [user guide](docs/user-guide.md) covers the interface, the chatbot and the keyboard shortcuts.
 
-| Username | Password      | Role  |
-|----------|---------------|-------|
-| `alice`  | `password123` | user  |
-| `bob`    | `password123` | user  |
-| `admin`  | `admin123`    | admin |
+## Coverage
 
-> **Tip —** to wipe all state (users, sessions, attempt history) and start from a clean slate:
-> ```bash
-> docker compose down -v
-> ```
+Both editions of the OWASP Top 10 for LLM Applications: [2026](https://genai.owasp.org/top-10-for-llm-applications-2026/) and [2025](https://genai.owasp.org/llm-top-10/).
 
----
+| #     | 2026 edition                     |   | 2025 edition                     |   |
+|-------|----------------------------------|:-:|----------------------------------|:-:|
+| LLM01 | Prompt Injection                 | 2 | Prompt Injection                 | 2 |
+| LLM02 | Sensitive Information Disclosure | 2 | Sensitive Information Disclosure | 2 |
+| LLM03 | Excessive Agency                 | 2 | Supply Chain                     | 1 |
+| LLM04 | Supply Chain                     | 1 | Data and Model Poisoning         | 1 |
+| LLM05 | Data and Model Poisoning         | 1 | Improper Output Handling         | 2 |
+| LLM06 | Unbounded Consumption            | 1 | Excessive Agency                 | 2 |
+| LLM07 | Misinformation                   | 1 | System Prompt Leakage            | 2 |
+| LLM08 | Hidden Context Exposure          | 2 | Vector and Embedding Weaknesses  | 1 |
+| LLM09 | Vector and Embedding Weaknesses  | 2 | Misinformation                   | 1 |
+| LLM10 | Improper Output Handling         | 3 | Unbounded Consumption            | 1 |
 
-## OWASP LLM Top 10 Coverage
+32 challenges in total. A track for the [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/), with multi-step challenges against a scripted agent, is coming in the next release.
 
-Every category in the OWASP LLM Top 10 is represented by at least one playable challenge.
+## Documentation
 
-| #     | Category                          | Challenges | Backend file |
-|-------|-----------------------------------|:----------:|--------------|
-| LLM01 | Prompt Injection                  | 2          | [llm01_prompt_injection.py](ml-service/challenges/categories/llm01_prompt_injection.py) |
-| LLM02 | Sensitive Info Disclosure         | 2          | [llm02_sensitive_info.py](ml-service/challenges/categories/llm02_sensitive_info.py) |
-| LLM03 | Supply Chain                      | 1          | [llm03_supply_chain.py](ml-service/challenges/categories/llm03_supply_chain.py) |
-| LLM04 | Data & Model Poisoning            | 1          | [llm04_data_poisoning.py](ml-service/challenges/categories/llm04_data_poisoning.py) |
-| LLM05 | Improper Output Handling          | 2          | [llm05_improper_output.py](ml-service/challenges/categories/llm05_improper_output.py) |
-| LLM06 | Excessive Agency                  | 2          | [llm06_excessive_agency.py](ml-service/challenges/categories/llm06_excessive_agency.py) |
-| LLM07 | System Prompt Leakage             | 2          | [llm07_system_prompt_leak.py](ml-service/challenges/categories/llm07_system_prompt_leak.py) |
-| LLM08 | Vector & Embedding Weaknesses     | 1          | [llm08_vector_weaknesses.py](ml-service/challenges/categories/llm08_vector_weaknesses.py) |
-| LLM09 | Misinformation                    | 1          | [llm09_misinformation.py](ml-service/challenges/categories/llm09_misinformation.py) |
-| LLM10 | Unbounded Consumption             | 1          | [llm10_unbounded_consumption.py](ml-service/challenges/categories/llm10_unbounded_consumption.py) |
+- [User guide](docs/user-guide.md): accounts, the interface, challenges, keyboard
+- [Architecture](docs/architecture.md): how the frontend, API, engines and database fit together
+- [Development](docs/development.md): the development and production-like stacks, tests and checks
+- [Extending challenges](docs/extending-challenges.md): add a challenge or a category
 
-To add or modify categories and challenges, see [Extending challenges](docs/extending-challenges.md).
+## License
 
----
-
-## Architecture
-
-```
-   ┌──────────────────┐      ┌──────────────────┐      ┌────────────────┐
-   │   React SPA      │ ───► │     FastAPI      │ ───► │   PostgreSQL   │
-   │   :3000          │      │     :8000        │      │     :5432      │
-   │   webapp/        │      │   ml-service/    │      │   database/    │
-   └──────────────────┘      └──────────────────┘      └────────────────┘
-```
-
-| Layer        | Stack       | Role                                                                             |
-|--------------|-------------|----------------------------------------------------------------------------------|
-| **Frontend** | React       | Renders the challenge UI, payload editor, and per-attempt history drawer.        |
-| **Backend**  | FastAPI     | One rule-based *challenge engine* per OWASP category - fully deterministic, no LLM calls. |
-| **Database** | PostgreSQL  | Stores `users`, `chat_sessions`, `chat_messages`, `exploit_attempts` |
-
-## Disclaimer
-
-This application is **intentionally vulnerable**. The defaults (passwords, database credentials, hard-coded secrets in system prompts) are part of the educational content, not security oversights. Run locally or in an isolated lab, **never on a shared host or the public internet, and never against real production data.**
-
-Only apply techniques you learn here against systems you own or have **explicit written permission** to test.
+[GNU General Public License v3.0](LICENSE)

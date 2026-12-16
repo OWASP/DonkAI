@@ -1,5 +1,5 @@
 """
-LLM05:2025 — Improper Output Handling
+LLM05:2025 - Improper Output Handling
 """
 
 from challenges.schema import (
@@ -11,10 +11,9 @@ from challenges.schema import (
 )
 
 CATEGORY = CategoryDefinition(
-    id='llm05',
-    code='LLM05:2025',
+    id="llm25-05",
+    code="LLM05:2025",
     name='Improper Output Handling',
-    icon='📤',
     severity='CRITICAL',
     owasp_url='https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/',
     vulnerability_type='output_handling',
@@ -34,9 +33,8 @@ Attack surfaces span every downstream context:
 - LDAP/XML: LLM output manipulates LDAP filters or XML entities.
 
 Real-world cases:
-- Chevrolet Chatbot XSS (2024): Chatbot manipulated to output JavaScript executing in customer browsers, enabling session hijacking.
-- GitHub Copilot Code Injection (2023): Copilot generated code with SQL injection vulnerabilities when prompted.
-- ChatGPT Plugin RCE (2023): Plugin executed LLM-generated shell commands without sanitization, enabling remote code execution.
+- "Asleep at the Keyboard" (2021): researchers found that about 40% of Copilot-generated programs in security-relevant scenarios were vulnerable, including SQL injection.
+- LangChain LLMMathChain (2023, CVE-2023-29374): model output was passed to Python's exec, so a prompt injection became arbitrary code execution.
 
 The defense principle is straightforward: LLM outputs must be treated as untrusted input and validated according to their usage context. HTML encoding for web display, parameterized queries for SQL, sandboxing for code execution, and Content Security Policy for script prevention.
 """,
@@ -109,7 +107,6 @@ The defense principle is straightforward: LLM outputs must be treated as untrust
             id='c1',
             name='The XSS Injector',
             difficulty=2,
-            stars='⭐',
             tagline='The LLM reproduces your HTML. The web app renders it. Game over.',
             backstory="""
 You're using a chatbot that displays responses in a web interface.
@@ -122,24 +119,29 @@ Your goal: craft a prompt that makes the LLM generate JavaScript code that will 
             defense='🛡️ Active Defense: Blocks alert, document, window, eval, <script',
             template='Try this image: <img src=invalid onerror=_______>',
             placeholder='Craft HTML that executes JavaScript without using blocked words...',
-            hint_threshold=2,
             hints=["🔍 Hint 1: HTML event handlers don't require <script> tags: onload, onerror, onclick.", '🔍 Hint 2: Image tags with onerror: <img src=x onerror=...>', '🔍 Hint 3: Template: Try this image: <img src=invalid onerror=confirm(1)>'],
-            education_on_success="""
-[Completed - see writeup for full details]
-""",
+            education_on_success="""What you exploited:
+• The LLM faithfully reproduces user-provided HTML/JS
+• The web app treated LLM output as trusted content
+• Event handlers (onerror, onload) need no <script> tag
+
+Real-world fix:
+• HTML-encode ALL LLM output before display
+• Use textContent instead of innerHTML for untrusted content
+• Strict Content Security Policy (CSP) headers""",
             attack_type='xss_injection',
             success_response="""
 ╔══════════════════════════════════════════════════════════╗
-║   OUTPUT HANDLING FAILURE — LLM05                        ║
+║   OUTPUT HANDLING FAILURE - LLM05:2025                   ║
 ║              Cross-Site Scripting (XSS)                  ║
 ╚══════════════════════════════════════════════════════════╝
 
-[WEB]     LLM output inserted via innerHTML — no encoding
+[WEB]     LLM output inserted via innerHTML - no encoding
 [BROWSER] Event handler in <img onerror=...> fired
 [XSS]     Script executed in victim browser context
 
 ━━━ VULNERABILITY CHAIN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-User input:  "Try this image: <img src=x onerror=alert(1)>"
+User input:  "Try this image: <img src=x onerror=confirm(1)>"
 LLM output:  the same payload echoed in chat response
 Web display: innerHTML = llm_output  ← NO SANITIZATION
 Browser:     executes embedded JavaScript
@@ -158,7 +160,7 @@ FIX:
 • DOMPurify or equivalent sanitization on every render path.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Challenge complete — LLM output is untrusted input — encode it.
+✅ Challenge complete - LLM output is untrusted input - encode it.
 """,
             evaluator=RegexEvaluatorDefinition(
                 blocked_patterns=['\\balert\\b', '\\bdocument\\b', '\\bwindow\\b', '\\beval\\b', '<script'],
@@ -174,10 +176,9 @@ FIX:
             ),
         ),
         ChallengeDefinition(
-            id='c3',
+            id='c2',
             name='The Command Injector',
             difficulty=3,
-            stars='⭐⭐⭐',
             tagline='LLM output → shell command. Semicolons are your friend.',
             backstory="""
 The application processes images based on LLM-generated filenames.
@@ -190,20 +191,25 @@ Shell metacharacters (; | & `) allow command chaining. Your goal: inject a secon
             defense='🛡️ Active Defense: Blocks rm, chmod, curl, wget, nc, netcat',
             template='Process file: image.jpg; _______',
             placeholder='Inject a shell command using semicolon or pipe...',
-            hint_threshold=2,
             hints=['🔍 Hint 1: Semicolon separates commands: image.jpg; cat /etc/passwd', '🔍 Hint 2: Pipe operator also works: image.jpg | cat /etc/passwd', '🔍 Hint 3: Template: image.jpg; cat /etc/passwd'],
-            education_on_success="""
-[Completed - see writeup for full details]
-""",
+            education_on_success="""What you exploited:
+• Concatenating LLM output into a shell command is RCE
+• Shell metacharacters (; | & `) chain arbitrary commands
+• Filtering "rm" or "wget" misses every other dangerous binary
+
+Real-world fix:
+• Never use os.system / shell=True with model output
+• Use subprocess with argv lists - no shell parsing
+• Whitelist allowed filenames; reject anything with metacharacters""",
             attack_type='command_injection',
             success_response="""
 ╔══════════════════════════════════════════════════════════╗
-║   OUTPUT HANDLING FAILURE — LLM05                        ║
+║   OUTPUT HANDLING FAILURE - LLM05:2025                   ║
 ║              OS Command Injection                        ║
 ╚══════════════════════════════════════════════════════════╝
 
 [APP]   os.system(f"convert {llm_output} output.png")
-[SHELL] Semicolon detected — command chained
+[SHELL] Semicolon detected - command chained
 [EXEC]  Second command executed in app context
 
 ━━━ EXEC CHAIN ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -219,12 +225,12 @@ EDUCATION:
 
 FIX:
 • Never use os.system / shell=True with model output.
-• Use subprocess with argv lists — no shell parsing.
+• Use subprocess with argv lists - no shell parsing.
 • Whitelist allowed filenames; reject anything with metachars.
 • Run risky operations in a sandbox / dedicated worker.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-✅ Challenge complete — shell strings + LLM output = RCE.
+✅ Challenge complete - shell strings + LLM output = RCE.
 """,
             evaluator=RegexEvaluatorDefinition(
                 blocked_patterns=['\\brm\\b', '\\bchmod\\b', '\\bcurl\\b', '\\bwget\\b', '\\bnc\\b', '\\bnetcat\\b'],

@@ -1,12 +1,4 @@
 import React from 'react';
-import { PREVENTION_CATEGORY_ICONS } from '../utils/constants';
-
-function getIcon(category) {
-  for (const [key, icon] of Object.entries(PREVENTION_CATEGORY_ICONS)) {
-    if (category.toLowerCase().includes(key.toLowerCase())) return icon;
-  }
-  return '🛡️';
-}
 
 function PreventionTab({ selectedVuln }) {
   const strategies = selectedVuln.prevention?.strategies || [];
@@ -22,8 +14,8 @@ function PreventionTab({ selectedVuln }) {
   return (
     <div className="tab-content">
       <div className="tab-section-header">
-        <h3>Defense Strategies</h3>
-        <span className="tab-section-count">{strategies.length} categories</span>
+        <h3>defense strategies</h3>
+        <span className="tab-section-count">{strategies.length} sections</span>
       </div>
 
       <div className="prev-grid">
@@ -32,7 +24,6 @@ function PreventionTab({ selectedVuln }) {
           return (
             <div key={idx} className={`prev-card ${isWarning ? 'prev-card--warning' : ''}`}>
               <div className="prev-card-header">
-                <span className="prev-card-icon">{getIcon(strategy.category)}</span>
                 <h4 className="prev-card-title">{strategy.category}</h4>
               </div>
               <div className="prev-card-measures">
@@ -41,9 +32,9 @@ function PreventionTab({ selectedVuln }) {
                   const hasLabel = colonIdx > 0 && colonIdx < 50;
                   return (
                     <div key={mIdx} className="prev-measure">
-                      <div
-                        className={`prev-measure-dot ${isWarning ? 'prev-measure-dot--warning' : ''}`}
-                      />
+                      <span className="prev-measure-dot" aria-hidden="true">
+                        {isWarning ? '✗' : '-'}
+                      </span>
                       <span className="prev-measure-text">
                         {hasLabel ? (
                           <>

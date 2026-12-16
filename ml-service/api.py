@@ -1,7 +1,14 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+# Configured before importing routers below: that import chain instantiates
+# Database() (routers -> deps -> database.py), which logs during connection
+# setup - logging has to be configured before that happens.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 from rule_based_chatbot import get_chatbot
 from routers import (
@@ -19,20 +26,20 @@ async def lifespan(app: FastAPI):
     try:
         chatbot = get_chatbot()
         chat_module.set_chatbot(chatbot)
-        print("✓ Rule-based chatbot initialised")
-    except Exception as exc:
-        print(f"✗ Chatbot init failed: {exc}")
+        logger.info("Rule-based chatbot initialised")
+    except Exception:
+        logger.exception("Chatbot init failed")
         raise
 
     yield
 
     # --- SHUTDOWN ---
-    print("Shutting down application...")
+    logger.info("Shutting down application...")
     chat_module.set_chatbot(None)
-    print("✓ Rule-based chatbot shutdown")
+    logger.info("Rule-based chatbot shutdown")
 
 app = FastAPI(
-    title="DonkAI API — OWASP Top 10 LLM",
+    title="DonkAI API - OWASP Top 10 LLM",
     version="2.0.0",
     description="Educational lab exposing all 10 OWASP LLM vulnerabilities.",
     lifespan=lifespan,
@@ -63,7 +70,7 @@ app.include_router(vulnerabilities_router)
 @app.get("/")
 async def root():
     return {
-        "message": "DonkAI API — OWASP Top 10 LLM",
+        "message": "DonkAI API - OWASP Top 10 LLM",
         "status": "running",
         "warning": "Contains intentional security flaws for educational purposes.",
     }

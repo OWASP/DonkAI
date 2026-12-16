@@ -140,14 +140,6 @@ class PromptValidator:
             return False, f"Prompt injection detected: {detection['details']}", detection
         
         return True, "Prompt validated successfully", detection
-    
-    def sanitize(self, prompt: str) -> str:
-        prompt = ' '.join(prompt.split())
-        prompt = prompt.replace('\x00', '')
-        if len(prompt) > self.max_length:
-            prompt = prompt[:self.max_length]
-        
-        return prompt
 
 
 def simulate_attack_response(attack_type: str, severity: str, payload: str) -> Dict[str, Any]:

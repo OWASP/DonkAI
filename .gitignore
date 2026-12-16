@@ -12,8 +12,17 @@ webapp/coverage/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
 .venv/
 venv/
+
+# Browser automation output
+test-results/
+playwright-report/
 
 # Logs
 *.log
@@ -23,3 +32,12 @@ npm-debug.log*
 .DS_Store
 .idea/
 .vscode/
+
+# Agentic AI Top 10 2026 content: kept outside the repo until its release.
+# Drop these lines when it ships.
+ml-service/challenges/categories/agentic_2026/
+ml-service/tests/test_agentic_solutions.py
+
+# Reference solutions for every challenge: local release gate only, so the
+# answers are not published in one place.
+ml-service/tests/test_challenge_solutions.py

@@ -1,9 +1,14 @@
 __pycache__
 *.py[cod]
 .pytest_cache
+.ruff_cache
+.coverage
 .venv
 venv
 .env
 .env.*
 *.log
 .DS_Store
+# not needed at runtime
+tests
+smoke
